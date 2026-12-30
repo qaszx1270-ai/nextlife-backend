@@ -7,6 +7,11 @@ import java.util.List;
 import java.util.Map;
 
 public class LifeDTO {
+	// [화면용] 12/30 올해 큰 전쟁으로 피란 중인지 (마을 '우리 집' 자리에 피난촌) - 저장하지 않고 나라·연도로 그때그때 계산
+	public boolean isAtWar() {
+		return "PLAYING".equals(status) && WarTable.refugeeAt(currentCountry, birthYear + currentAge);
+	}
+
 	private int lifeId;	// 인생 번호
 	private Integer memberId;	// 회원 번호 (비회원 null)
 	private String guestToken;	// 비회원 임시 토큰

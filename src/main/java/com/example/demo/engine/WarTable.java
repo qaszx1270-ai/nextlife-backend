@@ -90,6 +90,19 @@ public final class WarTable {
 	}
 
 	// 그해가 들어 있는 전쟁 { 코드, 시작, 끝 }, 없으면 null (여럿이면 늦게 시작한 쪽)
+	// 12/30 마을 피난촌: 민간인 피란이 컸던 큰 전쟁이고, 시작한 해부터 3년 안일 때만 (오래 이어진 분쟁·국지전은 뺌)
+	private static final java.util.Set<String> REFUGEE_WARS = java.util.Set.of(
+			"ww2", "cjw", "cncw", "idrev", "kw", "indo", "vnw", "laow", "khw", "khw2", "lkw",
+			"afw1", "afw2", "afw3", "bdw", "syw", "lbw", "lbw82", "lbw06", "iiw", "iqw", "isw", "yew94", "gaza23");
+
+	public static boolean refugeeAt(String cc, int year) {
+		String[] w = warAt(cc, year);
+		if (w == null || !REFUGEE_WARS.contains(w[0])) {
+			return "KWT".equals(cc) && w != null && "gulf".equals(w[0]); // 걸프 전쟁은 점령당한 쿠웨이트만
+		}
+		return year - Integer.parseInt(w[1]) < 3;
+	}
+
 	public static String[] warAt(String cc, int year) {
 		List<String[]> list = cc == null ? null : WARS.get(cc);
 		if (list == null) {

@@ -8240,6 +8240,11 @@ public class EngineService {
 			}
 		} else if ("CITY".equals(o.act)) {
 			life.setIsUrban("Y");
+		} else if ("OLD_CARE".equals(o.act)) {
+			// 12/30: 요양원에 들어갔다는 표시 (마을 '우리 집' 자리에 요양원이 그려짐)
+			java.util.LinkedHashSet<String> owns = ownSet(life);
+			owns.add("CARE_SELF");
+			life.setOwns(String.join(",", owns));
 		} else if ("CARE_HOME".equals(o.act)) {
 			EngineStory.mark(life.getLifeId(), "par_live"); // 모시고 사니 '명절에 부모님 댁에 선물'이 나오지 않게
 		} else if ("LEND".equals(o.act)) {
