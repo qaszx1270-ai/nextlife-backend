@@ -152,6 +152,28 @@ final class EngineStory {
 		Set<String> s = ONCE.get(lifeId);
 		return s != null && s.contains(id);
 	}
+	// 12/30 점검: 직업에 맞지 않는 일상 줄 막기
+	private static boolean jobHas(LifeDTO l, String... words) {
+		String n = l.getJobName();
+		if (n == null) return false;
+		for (String w : words) {
+			if (n.contains(w)) return true;
+		}
+		return false;
+	}
+	// 월급을 받는 사람: 제 장사·농사·날품·성직은 빼고 ('월급날'·'회식'이 어색)
+	private static boolean salaried(LifeDTO l) {
+		return employee(l) && !jobHas(l, "자영", "사장", "상인", "노점", "행상", "농", "목축", "어부", "어업", "과수", "크리에이터", "예술가", "날품", "일용", "성직");
+	}
+	// 함께 회식할 동료가 없는 일 (남의 집 일·들일)
+	private static boolean crewless(LifeDTO l) { return jobHas(l, "가사", "농장 일꾼", "소작"); }
+	// 가축을 기르는 일 (목축업): '씨 뿌릴 날'이 어색
+	private static boolean herder(LifeDTO l) { return working(l) && jobHas(l, "목축", "목장"); }
+	// 고등학교 이상 다녀 본 사람 ('원서·자기소개서'가 어울림)
+	private static boolean wentHigh(LifeDTO l) {
+		String e = l.getEduLevel();
+		return "HIGH".equals(e) || "UNI".equals(e) || "GRAD".equals(e);
+	}
 	private static boolean level(LifeDTO l, String lv) { return enrolled(l) && lv.equals(l.getEduLevel()); }
 	// 학교 밖 아이: 막 졸업한 해(초등 졸업 무렵)는 빼기 - "졸업했다"와 "또래를 부러워했다"가 같은 해에 나오지 않게
 	private static boolean outOfSchool(LifeDTO l) { return !enrolled(l) && !("GRADUATED".equals(l.getSchoolStatus()) && l.getCurrentAge() <= 14); }
@@ -271,22 +293,26 @@ final class EngineStory {
 			new Line("uni_life", 18, 30, 3, l -> level(l, "UNI") || level(l, "GRAD"), "강의실과 도서관 사이를 바쁘게 오갔다. 과제 마감에 쫓기면서도 새 친구들과 학교 앞 밥집을 드나들었다."),
 			new Line("uni_club", 18, 26, 2, l -> level(l, "UNI"), "동아리 방을 제집처럼 드나들었다. 선후배들과 어울리다 막차를 놓친 날이 많았다."),
 			new Line("uni_part", 18, 30, 3, l -> focus(l, "PARTTIME"), "아르바이트를 마치고 막차에 몸을 실었다. 창에 비친 얼굴이 피곤해 보였다."),
-			new Line("uni_prep", 18, 30, 3, l -> focus(l, "JOB_PREP"), "자기소개서 첫 문장을 지웠다 다시 쓰기를 수십 번 했다. 원서 마감일이 달력에 빨갛게 표시돼 있었다."),
+			new Line("uni_prep", 18, 30, 3, l -> focus(l, "JOB_PREP") && !working(l) && wentHigh(l), // 12/30: 13세 중퇴 노점상에게 자기소개서·원서가 나왔음
+					 "자기소개서 첫 문장을 지웠다 다시 쓰기를 수십 번 했다. 원서 마감일이 달력에 빨갛게 표시돼 있었다."),
 
 			// ── 일하는 어른 ──
 			new Line("work_used", 16, 70, 3, l -> working(l) && l.getJobYears() <= 3, "처음엔 서툴던 일이 손에 붙었다. 같은 일을 절반의 시간에 끝내게 됐다."),
 			new Line("work_tired", 16, 70, 2, l -> working(l) && l.getHealth() < 55, "몸이 버티지 못하고 끝내 몸살을 앓았다. 며칠을 누워 천장만 바라봤다."),
 			new Line("work_praise", 16, 70, 3, l -> employee(l) && focus(l, "WORK"), "맡은 일을 깔끔하게 끝내자 윗사람이 어깨를 두드리며 수고했다고 했다."),
 			new Line("work_balance", 16, 70, 2, l -> working(l) && focus(l, "BALANCE"), "퇴근 시간이 되면 미련 없이 자리에서 일어났다. 저녁은 온전히 내 몫으로 남겨 두었다."),
-			new Line("work_parents", 18, 55, 2, l -> working(l) && parents(l), "월급날, 봉투 하나를 따로 챙겨 부모님께 드렸다. 괜찮다고 손사래를 치시다가도 끝내 받아 넣으셨다.", 0.01, 0),
+			new Line("work_parents", 18, 55, 2, l -> salaried(l) && parents(l), // 12/30: 자영업 사장에게 월급날이 나왔음
+					 "월급날, 봉투 하나를 따로 챙겨 부모님께 드렸다. 괜찮다고 손사래를 치시다가도 끝내 받아 넣으셨다.", 0.01, 0),
 			new Line("work_commute", 18, 64, 2, l -> working(l) && !rural(l), "출근길 버스는 발 디딜 틈이 없었다. 손잡이에 매달려 꾸벅꾸벅 졸았다."),
-			new Line("work_farm", 16, 70, 2, l -> working(l) && farmer(l), "새벽마다 하늘부터 올려다보았다. 비 소식에 따라 씨 뿌릴 날과 거둘 날이 정해졌다."),
+			new Line("work_herd", 16, 70, 2, l -> working(l) && farmer(l) && herder(l), "새벽마다 가축 우리부터 둘러보았다. 날이 궂으면 짐승들 먹이 걱정이 먼저 앞섰다."),
+			new Line("work_farm", 16, 70, 2, l -> working(l) && farmer(l) && !herder(l), "새벽마다 하늘부터 올려다보았다. 비 소식에 따라 씨 뿌릴 날과 거둘 날이 정해졌다."),
 			new Line("work_harvest", 16, 75, 2, l -> farmer(l), "곡식이 알차게 여물었다. 가득 찬 곳간 문을 닫으며 한숨 놓았다."),
 			new Line("work_drought", 16, 75, 2, l -> farmer(l), "가뭄이 길었다. 갈라진 논바닥을 내려다보며 올해 거둘 것을 셈하다 그만두었다."),
 			new Line("work_learn", 18, 64, 3, l -> focus(l, "SELF_DEV") && working(l), "퇴근길에 학원에 들러 새로운 걸 배웠다. 졸린 눈을 비비며 필기를 했다."),
 			new Line("self_learn", 15, 64, 3, l -> focus(l, "SELF_DEV") && !working(l) && !enrolled(l), "도서관 구석에 자리를 정해 두고 날마다 나갔다. 혼자 세운 공부 계획표가 벽에 붙어 있었다."),
 			new Line("work_overtime", 22, 60, 2, l -> working(l) && focus(l, "WORK"), "일터 불이 꺼질 때까지 자리를 지키는 날이 이어졌다. 집에는 씻고 잠만 자러 들어갔다."),
-			new Line("work_dinner", 22, 60, 2, l -> employee(l) && !rural(l), "회식 자리가 길어졌다. 고기 굽는 연기 사이로 동료들의 속 깊은 이야기를 들었다."),
+			new Line("work_dinner", 22, 60, 2, l -> salaried(l) && !crewless(l) && !rural(l), // 12/30: 가사도우미·농장 일꾼에게 회식이 나왔음
+					 "회식 자리가 길어졌다. 고기 굽는 연기 사이로 동료들의 속 깊은 이야기를 들었다."),
 			new Line("jobless_search", 16, 64, 3, l -> jobless(l) && !serving(l), "이력서를 들고 이곳저곳 문을 두드렸다. 돌아오는 대답은 대개 나중에 연락하겠다는 말이었다."),
 			new Line("jobless_day", 16, 64, 2, l -> jobless(l) && poor(l) && !serving(l), "새벽 인력사무소 앞에서 그날 일거리를 기다렸다. 허탕 치고 돌아오는 날도 있었다."),
 
@@ -355,7 +381,7 @@ final class EngineStory {
 			new Line("old_walk", 60, 120, 2, l -> l.getHealth() >= 50, "아침 공기를 마시며 동네를 천천히 걸었다. 같은 시간에 마주치는 얼굴들과 눈인사를 나눴다."),
 			new Line("old_memory", 65, 120, 2, l -> l.getKnowledge() < 50, "안경을 머리에 얹어 둔 채 안경을 찾아 집 안을 뒤지고 다녔다."),
 			new Line("old_sharp", 65, 120, 2, l -> l.getKnowledge() >= 50, "날마다 걷고 책을 펼쳤다. 옛 친구들 전화번호를 아직 줄줄 외워 다들 혀를 내둘렀다."),
-			new Line("old_center", 62, 95, 2, l -> !rural(l), "동네 노인 교실에 등록해 난생처음 악기를 잡아 보았다."),
+			new Line("old_center", 62, 95, 2, l -> !rural(l) && !working(l), "동네 노인 교실에 등록해 난생처음 악기를 잡아 보았다."),
 			new Line("old_friend", 70, 120, 2, ANY, "오랜 친구의 부고가 날아들었다. 둘이 함께 찍은 빛바랜 사진을 꺼내 오래 바라보았다."),
 			new Line("old_photo", 60, 120, 2, ANY, "서랍 깊숙한 곳에서 앨범을 꺼냈다. 사진 속 젊은 얼굴이 낯설었다."),
 			new Line("old_thanks", 70, 120, 2, ANY, "살아온 날을 되짚다 보니 고마운 이름들이 하나씩 떠올랐다."),
@@ -454,7 +480,7 @@ final class EngineStory {
 	// 평생 한 번만 나오는 줄
 	// old_retired('출근할 곳이 없어지자 아침이 낯설었다'): 은퇴 뒤 처음 한 번만 (12/21 점검: 은퇴 30년 뒤까지 4번 나왔음)
 	private static final Set<String> ONCE_IDS = Set.of("fam_maid", "fam_room", "fam_room1", "fam_clothes", "kid_academy", "kid_kinder",
-			"old_retired");
+			"old_retired", "old_center"); // 12/30: 노인 교실 첫 악기가 62·66·69세에 세 번 나왔음
 	// 살림 지출(exp_)은 같은 일이 8년 안에 다시 나오지 않게 (TV가 몇 해마다 고장 나지 않게)
 	private static final Map<Integer, Map<String, Integer>> LAST = new ConcurrentHashMap<>();
 	private static final int EXP_GAP = 8;

@@ -168,6 +168,17 @@ public class NarrateService {
 				log.warn("C11 AI 서술에 주인공 이름이 없음, 기본 문구 사용 ({}): {}", eventId, text);
 				return;
 			}
+			// 12/30 점검: AI 문장이 중간에 끊기거나('살림살이가 크게 (−809만 원)') 다른 해를 끌어 씀('2000년, … 2001년 금융 위기')
+			//   → 마침표로 끝나지 않거나, 그해가 아닌 연도가 들어 있으면 기본 문구 그대로
+			if (!endsWell(text)) {
+				log.warn("C11 AI 서술이 문장으로 끝나지 않음, 기본 문구 사용 ({}): {}", eventId, text);
+				return;
+			}
+			Integer year = yearOf(prompt);
+			if (year != null && otherYear(text, year)) {
+				log.warn("C11 AI 서술에 다른 해가 들어 있음, 기본 문구 사용 ({}): {}", eventId, text);
+				return;
+			}
 			text = text + (suffix == null ? "" : suffix); // 엔진이 덧붙인 문장 되살리기
 			int updated = eDAO.updateNarration(logId, text);
 			if (updated > 0) {
@@ -257,6 +268,40 @@ public class NarrateService {
 	}
 
 	// 이름 전체, 또는 띄어 쓰는 이름의 첫 낱말(2자 이상)이 들어 있으면 통과 ('쑤니사 텅디' → '쑤니사의 아버지'는 괜찮음)
+	// 문장이 끝맺어졌는지: 마침표·느낌표·물음표로 끝나야 함 (따옴표·괄호로 닫힌 경우 그 앞을 봄)
+	private static boolean endsWell(String text) {
+		String t = text.trim();
+		while (!t.isEmpty() && "'\")）」』’”".indexOf(t.charAt(t.length() - 1)) >= 0) {
+			t = t.substring(0, t.length() - 1).trim();
+		}
+		return !t.isEmpty() && ".!?。".indexOf(t.charAt(t.length() - 1)) >= 0;
+	}
+
+	// 질문(buildInfo)의 '연도: 2000년' 줄에서 그해 꺼내기
+	private static Integer yearOf(String prompt) {
+		for (String line : prompt.split("\n")) {
+			String l = line.trim();
+			if (l.startsWith("연도:")) {
+				java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{4})").matcher(l);
+				return m.find() ? Integer.valueOf(m.group(1)) : null;
+			}
+		}
+		return null;
+	}
+
+	// 문장 속 '1999년'·'2001년' 같은 연도 가운데 그해가 아닌 것이 있는지
+	private static final java.util.regex.Pattern YEAR_W = java.util.regex.Pattern.compile("(1[89]\\d{2}|20\\d{2})년");
+
+	private static boolean otherYear(String text, int year) {
+		java.util.regex.Matcher m = YEAR_W.matcher(text);
+		while (m.find()) {
+			if (Integer.parseInt(m.group(1)) != year) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static boolean hasName(String text, String name) {
 		if (text.contains(name)) {
 			return true;
